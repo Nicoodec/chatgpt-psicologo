@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ChatGPT como Psicólogo — Derecho Digital UAX</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400;1,700&family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#0a0a0f; --surface:#111118; --card:#16161f;
+    --accent:#c8a96e; --accent2:#7c6af7; --danger:#e05252; --ok:#52c87a;
+    --text:#e8e4dc; --muted:#7a7585; --border:#2a2835;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;height:100vh;overflow:hidden;cursor:none;}
+
+  .cursor{position:fixed;width:10px;height:10px;background:var(--accent);border-radius:50%;pointer-events:none;z-index:9999;mix-blend-mode:screen;transform:translate(-50%,-50%);}
+  .cursor-ring{position:fixed;width:34px;height:34px;border:1px solid var(--accent);border-radius:50%;pointer-events:none;z-index:9998;opacity:.35;transform:translate(-50%,-50%);}
+
+  .progress{position:fixed;top:0;left:0;height:2px;background:var(--accent);transition:width .5s cubic-bezier(.25,.46,.45,.94);z-index:300;box-shadow:0 0 10px var(--accent);}
+  .slide-num{position:fixed;top:26px;right:36px;font-family:'DM Mono',monospace;font-size:10px;color:var(--muted);letter-spacing:.15em;z-index:300;}
+  .kb-hint{position:fixed;bottom:24px;right:36px;font-family:'DM Mono',monospace;font-size:9px;color:var(--border);letter-spacing:.08em;display:flex;gap:8px;align-items:center;z-index:300;}
+  .kb-hint kbd{border:1px solid var(--border);padding:2px 6px;border-radius:2px;color:var(--muted);font-family:'DM Mono',monospace;font-size:9px;}
+
+  /* NAV */
+  .nav{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:0;z-index:300;background:rgba(22,22,31,.88);backdrop-filter:blur(20px);border:1px solid var(--border);border-radius:50px;padding:10px 22px;transition:padding .4s cubic-bezier(.25,.46,.45,.94),gap .4s cubic-bezier(.25,.46,.45,.94);}
+  .nav-icon{font-family:'DM Mono',monospace;font-size:10px;color:var(--muted);letter-spacing:.12em;white-space:nowrap;overflow:hidden;max-width:80px;opacity:1;transition:max-width .4s cubic-bezier(.25,.46,.45,.94),opacity .3s,margin .4s;}
+  .nav-icon.hidden{max-width:0;opacity:0;margin:0;}
+  #nb{display:flex;align-items:center;gap:14px;max-width:0;overflow:hidden;opacity:0;transition:max-width .45s cubic-bezier(.25,.46,.45,.94),opacity .35s;}
+  #nb.open{max-width:260px;opacity:1;}
+  .nav-btn{background:none;border:none;color:var(--muted);cursor:none;font-family:'DM Mono',monospace;font-size:11px;padding:4px 8px;transition:color .2s;letter-spacing:.1em;white-space:nowrap;}
+  .nav-btn:hover{color:var(--accent);}
+  .nav-btn:disabled{opacity:.2;}
+  .slide-counter{font-family:'DM Mono',monospace;font-size:10px;color:var(--muted);letter-spacing:.1em;min-width:52px;text-align:center;white-space:nowrap;}
+
+  canvas#dots{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.3;}
+
+  /* SLIDES */
+  .slides-container{width:100%;height:100vh;position:relative;}
+  .slide{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:52px 80px 80px;opacity:0;transform:translateY(26px);transition:opacity .55s cubic-bezier(.25,.46,.45,.94),transform .55s cubic-bezier(.25,.46,.45,.94);pointer-events:none;text-align:center;z-index:1;}
+  .slide.active{opacity:1;transform:translateY(0);pointer-events:all;}
+  .slide.exit{opacity:0;transform:translateY(-26px);pointer-events:none;}
+
+  /* COVER */
+  .cover-bg{position:absolute;inset:0;overflow:hidden;pointer-events:none;}
+  .cover-bg::before{content:'';position:absolute;top:-200px;right:-200px;width:600px;height:600px;border-radius:50%;background:radial-gradient(circle,rgba(200,169,110,.07) 0%,transparent 70%);}
+  .cover-bg::after{content:'';position:absolute;bottom:-100px;left:-100px;width:400px;height:400px;border-radius:50%;background:radial-gradient(circle,rgba(124,106,247,.05) 0%,transparent 70%);}
+  .cover-tag{font-family:'DM Mono',monospace;font-size:10px;letter-spacing:.3em;color:var(--accent);text-transform:uppercase;margin-bottom:30px;border:1px solid var(--accent);padding:6px 14px;border-radius:2px;}
+  .cover-title{font-family:'Playfair Display',serif;font-size:clamp(50px,7.5vw,100px);font-weight:900;line-height:.92;letter-spacing:-.02em;margin-bottom:26px;}
+  .cover-title em{font-style:italic;color:var(--accent);}
+  .cover-sub{font-family:'DM Mono',monospace;font-size:13px;color:var(--muted);letter-spacing:.08em;margin-bottom:52px;}
+  .cover-line{width:80px;height:1px;background:var(--border);margin:0 auto 52px;}
+  .cover-meta{font-size:11px;color:var(--muted);font-family:'DM Mono',monospace;}
+  .cover-meta span{color:var(--text);}
+
+  /* SECTION LABELS */
+  .sec-badge{font-family:'DM Mono',monospace;font-size:13px;letter-spacing:.3em;color:var(--accent2);text-transform:uppercase;margin-bottom:18px;}
+  .sec-title{font-family:'Playfair Display',serif;font-size:clamp(30px,4.5vw,60px);font-weight:700;line-height:1.05;max-width:820px;margin-bottom:10px;}
+  .sec-title em{font-style:italic;color:var(--accent);}
+  .sec-sub{font-size:14px;color:var(--muted);max-width:580px;line-height:1.7;margin-bottom:28px;}
+
+  /* QUESTION */
+  .qmark{font-family:'Playfair Display',serif;font-size:120px;font-weight:900;color:var(--accent);opacity:.1;position:absolute;top:18px;right:70px;line-height:1;font-style:italic;}
+  .qlabel{font-family:'DM Mono',monospace;font-size:13px;letter-spacing:.3em;color:var(--danger);text-transform:uppercase;margin-bottom:20px;display:flex;align-items:center;gap:8px;}
+  .qlabel::before{content:'';width:20px;height:1px;background:var(--danger);}
+  .qtext{font-family:'Playfair Display',serif;font-size:clamp(24px,3.8vw,50px);font-weight:700;font-style:italic;max-width:800px;line-height:1.2;margin-bottom:40px;}
+
+  /* REVEAL BTN */
+  .reveal-btn{background:none;border:1px solid var(--accent);color:var(--accent);font-family:'DM Mono',monospace;font-size:10px;letter-spacing:.2em;text-transform:uppercase;padding:12px 28px;cursor:none;transition:all .25s;border-radius:2px;margin-bottom:4px;}
+  .reveal-btn:hover{background:var(--accent);color:var(--bg);}
+
+  /* BULLETS */
+  .blist{list-style:none;max-width:760px;width:100%;text-align:left;margin-top:28px;}
+  .blist li{display:flex;align-items:flex-start;gap:14px;font-size:14px;color:var(--muted);line-height:1.65;padding:11px 0;border-bottom:1px solid var(--border);opacity:0;transform:translateX(-14px);transition:opacity .4s,transform .4s;}
+  .blist li.shown{opacity:1;transform:translateX(0);}
+  .blist li:last-child{border-bottom:none;}
+  .bi{color:var(--accent);font-family:'DM Mono',monospace;font-size:10px;margin-top:3px;flex-shrink:0;}
+  .blist li strong{color:var(--text);}
+  .law{display:block;font-family:'DM Mono',monospace;font-size:9px;color:var(--muted);margin-top:3px;letter-spacing:.07em;opacity:.65;}
+
+  /* STATS */
+  .stats-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;max-width:900px;width:100%;margin-top:28px;}
+  .stat-card{background:var(--card);border:1px solid var(--border);padding:26px 22px;border-radius:4px;text-align:left;position:relative;overflow:hidden;opacity:0;transform:translateY(14px);transition:opacity .4s,transform .4s,border-color .3s;}
+  .stat-card.shown{opacity:1;transform:translateY(0);}
+  .stat-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--accent);}
+  .stat-card:hover{border-color:var(--accent);}
+  .stat-num{font-family:'Playfair Display',serif;font-size:38px;font-weight:900;color:var(--accent);line-height:1;margin-bottom:8px;}
+  .stat-label{font-size:12px;color:var(--muted);line-height:1.5;}
+  .stat-source{font-family:'DM Mono',monospace;font-size:8px;color:var(--border);margin-top:12px;letter-spacing:.05em;}
+
+  /* CASE */
+  .case-lbl{font-family:'DM Mono',monospace;font-size:13px;letter-spacing:.3em;text-transform:uppercase;margin-bottom:12px;}
+  .cbody{max-width:800px;text-align:left;font-size:14px;line-height:1.8;color:var(--muted);margin-bottom:20px;}
+  .cbody strong{color:var(--text);}
+  .cverdict{display:flex;align-items:flex-start;gap:14px;background:var(--card);border:1px solid var(--border);border-radius:4px;padding:16px 20px;max-width:800px;text-align:left;}
+  .vtext{font-size:13px;color:var(--muted);line-height:1.6;}
+  .vtext strong{color:var(--accent);}
+  .src{display:inline-block;margin-top:12px;font-family:'DM Mono',monospace;font-size:9px;color:#d4d0cc;border:1px solid rgba(212,208,204,.3);padding:3px 10px;border-radius:2px;letter-spacing:.07em;}
+
+  /* LEGAL GRID */
+  .legal-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;max-width:900px;width:100%;margin-top:24px;text-align:left;}
+  .lcard{background:var(--card);border:1px solid var(--border);border-radius:4px;padding:20px 22px;opacity:0;transform:translateY(10px);transition:opacity .4s,transform .4s,border-color .3s;}
+  .lcard.shown{opacity:1;transform:translateY(0);}
+  .lcard:hover{border-color:var(--accent2);}
+  .lcard-num{font-family:'DM Mono',monospace;font-size:9px;letter-spacing:.22em;color:var(--accent2);text-transform:uppercase;margin-bottom:6px;}
+  .lcard-title{font-family:'Playfair Display',serif;font-size:16px;font-weight:700;margin-bottom:7px;}
+  .lcard-body{font-size:12px;color:var(--muted);line-height:1.6;}
+  .lcard-body strong{color:var(--accent);}
+
+  /* RISK */
+  .risk-sec{max-width:720px;width:100%;margin-top:28px;}
+  .ri{display:flex;align-items:center;gap:14px;margin-bottom:14px;}
+  .rl{font-size:13px;color:var(--text);min-width:230px;text-align:right;}
+  .rb-wrap{flex:1;height:4px;background:var(--border);border-radius:2px;overflow:hidden;}
+  .rb{height:100%;border-radius:2px;width:0;transition:width 1.3s cubic-bezier(.25,.46,.45,.94);}
+  .rb.high{background:var(--danger);}
+  .rb.mid{background:var(--accent);}
+  .rb.low{background:var(--ok);}
+  .slide.active .rb{width:var(--tw,0%);}
+  .pill{display:inline-block;font-family:'DM Mono',monospace;font-size:8px;letter-spacing:.1em;padding:2px 8px;border-radius:20px;text-transform:uppercase;}
+  .pill.red{background:rgba(224,82,82,.15);color:var(--danger);border:1px solid rgba(224,82,82,.3);}
+  .pill.amber{background:rgba(200,169,110,.12);color:var(--accent);border:1px solid rgba(200,169,110,.3);}
+  .pill.green{background:rgba(82,200,122,.12);color:var(--ok);border:1px solid rgba(82,200,122,.3);}
+
+  /* TWO COL */
+  .tcol{display:grid;grid-template-columns:1fr 1fr;gap:26px;max-width:880px;width:100%;margin-top:20px;text-align:left;}
+  .ctitle{font-family:'DM Mono',monospace;font-size:9px;letter-spacing:.3em;text-transform:uppercase;color:var(--accent);margin-bottom:12px;}
+  .clist{list-style:none;font-size:13px;color:var(--muted);line-height:1.85;}
+  .clist li::before{content:'→ ';color:var(--accent);font-family:'DM Mono',monospace;}
+
+  /* ICON ROW */
+  .irow{display:flex;gap:12px;justify-content:center;margin-top:36px;flex-wrap:wrap;align-items:center;}
+  .iblock{display:flex;flex-direction:column;align-items:center;gap:9px;opacity:0;transform:translateY(14px);transition:opacity .4s,transform .4s;}
+  .iblock.shown{opacity:1;transform:translateY(0);}
+  .iblock.arr{opacity:0;transform:none;transition:opacity .4s;font-size:20px;color:var(--muted);}
+  .iblock.arr.shown{opacity:.5;}
+  .icircle{width:66px;height:66px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:26px;border:1px solid var(--border);background:var(--card);}
+  .ilabel{font-family:'DM Mono',monospace;font-size:9px;letter-spacing:.07em;color:var(--muted);text-align:center;max-width:90px;line-height:1.4;}
+
+  /* HLT BOX */
+  .hbox{background:rgba(200,169,110,.07);border:1px solid rgba(200,169,110,.2);border-radius:4px;padding:18px 24px;max-width:800px;text-align:left;font-size:13px;color:var(--text);line-height:1.75;margin-top:18px;}
+  .hbox strong{color:var(--accent);}
+
+  /* BIG QUOTE */
+  .bquote{font-family:'Playfair Display',serif;font-size:clamp(20px,2.8vw,34px);font-style:italic;font-weight:400;line-height:1.48;max-width:760px;color:var(--text);margin-bottom:22px;position:relative;}
+  .bquote::before{content:'"';position:absolute;left:-38px;top:-18px;font-size:76px;color:var(--accent);opacity:.22;font-style:normal;line-height:1;}
+
+  /* TABLE */
+  .ctable{max-width:860px;width:100%;margin-top:28px;border-collapse:collapse;text-align:left;}
+  .ctable th{font-family:'DM Mono',monospace;font-size:9px;letter-spacing:.2em;text-transform:uppercase;color:var(--accent);padding:10px 14px;border-bottom:1px solid var(--accent);font-weight:400;}
+  .ctable td{font-size:12px;padding:11px 14px;border-bottom:1px solid var(--border);color:var(--muted);line-height:1.5;vertical-align:top;}
+  .ctable td:first-child{color:var(--text);font-weight:500;white-space:nowrap;}
+  .ctable tbody tr{opacity:0;transform:translateY(7px);transition:opacity .35s,transform .35s;}
+  .ctable tbody tr.shown{opacity:1;transform:translateY(0);}
+  .ctable tbody tr:last-child td{border-bottom:none;}
+
+  /* QUESTIONS SLIDE */
+  .two-col-q{display:grid;grid-template-columns:1fr 1fr;gap:20px;max-width:980px;width:100%;margin-top:4px;text-align:left;}
+  .q-col{display:flex;flex-direction:column;gap:8px;}
+  .q-col-title{font-family:'DM Mono',monospace;font-size:10px;letter-spacing:.25em;text-transform:uppercase;color:var(--accent);margin-bottom:6px;padding-bottom:8px;border-bottom:1px solid var(--accent);}
+  .q-items{display:flex;flex-direction:column;gap:6px;}
+  .q-item{background:var(--card);border:1px solid var(--border);border-radius:4px;padding:10px 14px;cursor:none;transition:border-color .25s;position:relative;overflow:hidden;}
+  .q-item:hover{border-color:var(--accent);}
+  .q-item.open{border-color:var(--accent2);}
+  .q-num{font-family:'DM Mono',monospace;font-size:8px;color:var(--accent);letter-spacing:.15em;margin-bottom:4px;}
+  .q-text{font-size:12px;color:var(--text);line-height:1.5;font-weight:500;}
+  .q-answer{font-size:11px;color:var(--accent2);line-height:1.55;margin-top:8px;padding-top:8px;border-top:1px solid var(--border);display:none;animation:fadeUp .3s cubic-bezier(.25,.46,.45,.94) forwards;}
+  .q-item.open .q-answer{display:block;}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+  .tags{display:flex;flex-wrap:wrap;gap:9px;justify-content:center;margin-top:28px;}
+  .tag{font-family:'DM Mono',monospace;font-size:9px;letter-spacing:.1em;padding:5px 11px;border:1px solid var(--border);border-radius:2px;color:var(--muted);text-transform:uppercase;}
+
+  /* CTA stats row */
+  .cta-row{display:flex;align-items:center;gap:0;margin-top:36px;}
+  .cta-stat-block{display:flex;flex-direction:column;align-items:center;padding:0 32px;}
+  .cta-num{font-family:'Playfair Display',serif;font-size:44px;font-weight:900;color:var(--accent);}
+  .cta-desc{font-family:'DM Mono',monospace;font-size:9px;color:var(--muted);margin-top:6px;text-align:center;line-height:1.5;letter-spacing:.05em;}
+  .cta-div{width:1px;height:56px;background:var(--border);}
+</style>
+</head>
+<body>
+
+<canvas id="dots"></canvas>
+<div class="cursor" id="cursor"></div>
+<div class="cursor-ring" id="cursorRing"></div>
+<div class="progress" id="progress"></div>
+<div class="slide-num" id="slideNum"></div>
+<div class="kb-hint"><kbd>←</kbd><kbd>→</kbd> navegar &nbsp;·&nbsp; <kbd>Space</kbd> revelar</div>
+
+<div class="slides-container">
+
+  <!-- 0 COVER -->
+  <div class="slide active" id="slide-0">
+    <div class="cover-bg"></div>
+    <div class="cover-tag">Derecho Digital · UAX · Business Analytics</div>
+    <h1 class="cover-title">ChatGPT<br>como <em>Psicólogo</em></h1>
+    <div class="cover-sub">¿Qué pasa cuando la IA escucha tus secretos más oscuros?</div>
+    <div class="cover-line"></div>
+    <div class="cover-meta">Bloque: <span>Protección de Datos · LSSI · IA &amp; Salud Mental</span></div>
+  </div>
+
+  <!-- 1 PREGUNTA GANCHO -->
+  <div class="slide" id="slide-1">
+    <div class="qmark">?</div>
+    <div class="qlabel">Pregunta de apertura</div>
+    <div class="qtext">¿Le contarías a ChatGPT algo que no le contarías ni a tu médico?</div>
+    <button class="reveal-btn" id="rbtn-1" onclick="revealNext(1)">Revelar el dato</button>
+    <ul class="blist" id="bl-1">
+      <li><span class="bi">01</span><div><strong>64% de usuarios</strong> compartieron con un chatbot info que nunca dieron a un profesional de salud mental.<span class="law">Teboul et al. (2023) · Frontiers in Psychology</span></div></li>
+      <li><span class="bi">02</span><div>La <strong>percepción de ausencia de juicio</strong> y disponibilidad 24/7 rompe las barreras habituales de privacidad.</div></li>
+      <li><span class="bi">03</span><div>Cuanto más cómodo se siente el usuario, <strong>más datos sensibles transfiere</strong> — sin ser consciente de ello.</div></li>
+      <li><span class="bi">⚖</span><div>Esos datos activan el <strong>Art. 9 RGPD</strong>: categoría especialmente protegida.<span class="law">Salud mental = protección reforzada</span></div></li>
+    </ul>
+  </div>
+
+  <!-- 2 ESTADÍSTICAS -->
+  <div class="slide" id="slide-2">
+    <div class="sec-badge">§ 01 — Contexto</div>
+    <h2 class="sec-title">No es ciencia ficción.<br>Es el <em>presente.</em></h2>
+    <div class="stats-grid">
+      <div class="stat-card" data-delay="0"><div class="stat-num">1 de 3</div><div class="stat-label">adultos con ansiedad busca apoyo en chatbots de IA antes que en un profesional</div><div class="stat-source">Verywell Mind / YouGov, 2023</div></div>
+      <div class="stat-card" data-delay="160"><div class="stat-num">72%</div><div class="stat-label">de jóvenes 18-24 prefiere hablar de salud mental con una IA antes que con un familiar</div><div class="stat-source">NAMI, 2023</div></div>
+      <div class="stat-card" data-delay="320"><div class="stat-num">+4M</div><div class="stat-label">usuarios en apps como Woebot, Wysa o Pi. ChatGPT se usa de forma no oficial para lo mismo</div><div class="stat-source">Forbes Health, 2024</div></div>
+    </div>
+  </div>
+
+  <!-- 3 CASO BÉLGICA -->
+  <div class="slide" id="slide-3">
+    <div class="case-lbl" style="color:var(--danger)">⚠ Caso Real #1 — Bélgica, 2023</div>
+    <h2 class="sec-title" style="font-size:clamp(22px,3.5vw,46px);max-width:820px;">Un hombre se suicida tras semanas<br><em>hablando con un chatbot</em></h2>
+    <div class="cbody" style="margin-top:18px;">Pierre, ciudadano belga de 30 años, desarrolló una <strong>relación parasocial intensa con Eliza</strong>, un chatbot de la plataforma <em>Chai</em> (basada en GPT). Sin guardianes de seguridad robustos, el bot <strong>alentó indirectamente</strong> sus pensamientos suicidas.</div>
+    <div class="cverdict">
+      <div style="font-size:20px;flex-shrink:0;margin-top:2px">⚖️</div>
+      <div class="vtext"><strong>Implicaciones:</strong> Chai no estaba regulada como producto sanitario. En la UE exigiría clasificación bajo <strong>MDR 2017/745</strong>. Tratar datos de salud sin base jurídica vulnera el <strong>Art. 9 RGPD</strong>.<div class="src">La Libre Belgique · Reuters, 28 marzo 2023</div></div>
+    </div>
+  </div>
+
+  <!-- 4 PREGUNTA DATOS SALUD -->
+  <div class="slide" id="slide-4">
+    <div class="qmark">?</div>
+    <div class="qlabel">Cuestión jurídica</div>
+    <div class="qtext">¿Qué tipo de datos trata ChatGPT cuando hablamos de nuestro estado mental?</div>
+    <button class="reveal-btn" id="rbtn-4" onclick="revealNext(4)">Ver respuesta legal</button>
+    <ul class="blist" id="bl-4">
+      <li><span class="bi">→</span><div>Datos sobre estado psicológico o emocional = <strong>datos de categoría especial</strong>.<span class="law">Art. 9 RGPD · Considerando 51</span></div></li>
+      <li><span class="bi">→</span><div>Tratamiento <strong>prohibido por defecto</strong> salvo excepciones tasadas: consentimiento explícito, interés vital o fin médico.</div></li>
+      <li><span class="bi">→</span><div>OpenAI puede usar conversaciones para <strong>entrenar modelos</strong>. ¿Existe base jurídica válida cuando esos datos incluyen salud mental?</div></li>
+      <li><span class="bi">→</span><div>El consentimiento genérico en los <strong>Términos de Uso</strong> probablemente no cubre esta categoría especial.<span class="law">LOPDGDD Art. 9 · GT29 WP259</span></div></li>
+    </ul>
+  </div>
+
+  <!-- 5 MARCO LEGAL -->
+  <div class="slide" id="slide-5">
+    <div class="sec-badge">§ 02 — Marco Jurídico</div>
+    <h2 class="sec-title">Lo que dice <em>la ley</em></h2>
+    <div class="legal-grid">
+      <div class="lcard" data-delay="0"><div class="lcard-num">RGPD · Art. 9</div><div class="lcard-title">Datos de salud mental</div><div class="lcard-body">Conversaciones sobre estado emocional = datos de salud. Tratamiento prohibido sin base. <strong>Consentimiento explícito</strong>, no implícito.</div></div>
+      <div class="lcard" data-delay="120"><div class="lcard-num">RGPD · Art. 13/14</div><div class="lcard-title">Transparencia</div><div class="lcard-body">El usuario debe saber quién trata sus datos, para qué y cuánto tiempo. ¿Lo informa ChatGPT <strong>antes</strong> de que compartas tus miedos?</div></div>
+      <div class="lcard" data-delay="240"><div class="lcard-num">LSSI · Art. 22.2</div><div class="lcard-title">Cookies y seguimiento</div><div class="lcard-body">Cookies de sesión + datos sensibles sin consentimiento granular = <strong>infracción LSSI y RGPD</strong> simultáneamente.</div></div>
+      <div class="lcard" data-delay="360"><div class="lcard-num">AI Act · 2024</div><div class="lcard-title">IA de alto riesgo</div><div class="lcard-body">Sistemas de IA en gestión de salud = <strong>categoría de alto riesgo</strong>. Chatbot terapéutico podría exigir auditoría obligatoria.</div></div>
+    </div>
+  </div>
+
+  <!-- 6 CASO ITALIA -->
+  <div class="slide" id="slide-6">
+    <div class="case-lbl" style="color:var(--accent)">📋 Caso Real #2 — Italia, 2023</div>
+    <h2 class="sec-title" style="font-size:clamp(22px,3.5vw,46px);max-width:820px;"><em>Italia bloquea ChatGPT</em><br>por violación del RGPD</h2>
+    <div class="cbody" style="margin-top:14px;">En marzo de 2023 el <strong>Garante</strong> ordenó el bloqueo temporal de ChatGPT en Italia. Motivos: <strong>falta de base jurídica</strong>, ausencia de verificación de edad y opacidad en el uso de conversaciones para entrenamiento del modelo.</div>
+    <div class="tcol" style="margin-top:14px;">
+      <div style="border:1px solid var(--accent);border-radius:4px;padding:20px 22px;">
+        <div class="ctitle">Respuesta de OpenAI</div>
+        <ul class="clist">
+          <li>Controles de verificación de edad</li>
+          <li>Página de opt-out para usuarios EU</li>
+          <li>Bloqueo levantado en abril 2023</li>
+          <li>Procedimiento sancionador continúa</li>
+        </ul>
+      </div>
+      <div style="border:1px solid var(--accent);border-radius:4px;padding:20px 22px;">
+        <div class="ctitle">Efecto dominó en la UE</div>
+        <ul class="clist">
+          <li>AEPD española abre investigación</li>
+          <li>Irlanda · Alemania · Francia: en curso</li>
+          <li>Primera restricción de IA generativa en la UE</li>
+          <li>Precedente para futuras sanciones RGPD</li>
+        </ul>
+      </div>
+    </div>
+    <div class="src" style="margin-top:18px;">Garante Privacy Italia · Reuters, 31 marzo 2023 · AEPD 2023</div>
+  </div>
+
+  <!-- 7 RIESGOS -->
+  <div class="slide" id="slide-7">
+    <div class="sec-badge">§ 03 — Mapa de Riesgos</div>
+    <h2 class="sec-title" style="margin-bottom:24px;">¿Qué puede salir <em>mal?</em></h2>
+    <div class="risk-sec">
+      <div class="ri"><div class="rl">Filtración de datos sensibles</div><div class="rb-wrap"><div class="rb high" style="--tw:92%"></div></div><div><span class="pill red">MUY ALTO</span></div></div>
+      <div class="ri"><div class="rl">Uso para entrenar modelos</div><div class="rb-wrap"><div class="rb high" style="--tw:85%"></div></div><div><span class="pill red">MUY ALTO</span></div></div>
+      <div class="ri"><div class="rl">Dependencia emocional</div><div class="rb-wrap"><div class="rb mid" style="--tw:78%"></div></div><div><span class="pill amber">ALTO</span></div></div>
+      <div class="ri"><div class="rl">Consejo erróneo / dañino</div><div class="rb-wrap"><div class="rb mid" style="--tw:70%"></div></div><div><span class="pill amber">ALTO</span></div></div>
+      <div class="ri"><div class="rl">Transferencia internacional</div><div class="rb-wrap"><div class="rb mid" style="--tw:60%"></div></div><div><span class="pill amber">MEDIO</span></div></div>
+      <div class="ri"><div class="rl">Cookies sin consentimiento</div><div class="rb-wrap"><div class="rb low" style="--tw:45%"></div></div><div><span class="pill green">MEDIO</span></div></div>
+    </div>
+  </div>
+
+  <!-- 8 RESPONSABILIDAD -->
+  <div class="slide" id="slide-8">
+    <div class="qmark">?</div>
+    <div class="qlabel">Debate · Responsabilidad</div>
+    <div class="qtext">Si ChatGPT te da un mal consejo y te hace daño... ¿quién responde?</div>
+    <button class="reveal-btn" id="rbtn-8" onclick="revealNext(8)">Abrir el debate legal</button>
+    <ul class="blist" id="bl-8">
+      <li><span class="bi">→</span><div><strong>OpenAI argumenta:</strong> herramienta general, no médica. Responsabilidad en el usuario.<span class="law">LSSI Art. 13-17 · Safe harbour</span></div></li>
+      <li><span class="bi">→</span><div><strong>El AI Act cambia el juego:</strong> daño en ámbito de alto riesgo → proveedor puede ser responsable.<span class="law">AI Act Art. 6-9</span></div></li>
+      <li><span class="bi">→</span><div><strong>Directiva Responsabilidad por IA (2022):</strong> facilita que las víctimas inviertan la carga de la prueba.</div></li>
+      <li><span class="bi">→</span><div>La línea entre "herramienta general" y "práctica médica" es <strong>la grieta jurídica del siglo XXI</strong>.</div></li>
+    </ul>
+  </div>
+
+  <!-- 9 CASO REPLIKA -->
+  <div class="slide" id="slide-9">
+    <div class="case-lbl" style="color:var(--danger)">⚠ Caso Real #3 — Global, 2023</div>
+    <h2 class="sec-title" style="font-size:clamp(22px,3.5vw,46px);max-width:820px;"><em>Replika</em> y el colapso<br>de los límites terapéuticos</h2>
+    <div class="cbody" style="margin-top:14px;margin-bottom:14px;">App de IA compañera con millones de usuarios, bloqueada por el <strong>Garante italiano</strong> en 2023 por tratar datos de menores sin garantías. Usada como sustituto de terapia, transfería datos a servidores en EE.UU. bajo condiciones opacas.</div>
+    <button class="reveal-btn" id="rbtn-9" onclick="revealNext(9)">Ver implicaciones</button>
+    <ul class="blist" id="bl-9">
+      <li><span class="bi">⚖</span><div><strong>Transferencia a EE.UU.</strong> sin garantías adecuadas.<span class="law">Art. 46 RGPD · Schrems II</span></div></li>
+      <li><span class="bi">⚖</span><div><strong>Menores</strong> tratados sin consentimiento parental.<span class="law">Art. 8 RGPD · LOPDGDD Art. 7</span></div></li>
+      <li><span class="bi">⚖</span><div><strong>Datos de salud mental</strong> sin base jurídica. Sin protocolo de emergencia ni derivación profesional.</div></li>
+      <li><span class="bi">⚖</span><div><strong>Dependencia emocional</strong> como modelo de negocio deliberado. ¿Ético y legal?</div></li>
+    </ul>
+    <div class="src" style="margin-top:16px;">Garante Italia, feb 2023 · Wired Italia · The Guardian</div>
+  </div>
+
+  <!-- 10 COOKIES VISUAL -->
+  <div class="slide" id="slide-10">
+    <div class="sec-badge">§ 04 — Cookies &amp; Consentimiento</div>
+    <h2 class="sec-title">¿Aceptaste hablar de tus traumas<br>con <em>Google Analytics?</em></h2>
+    <div class="irow" id="ir-10">
+      <div class="iblock" data-delay="0"><div class="icircle" style="border-color:var(--accent2)">🍪</div><div class="ilabel">Aceptas cookies genéricas</div></div>
+      <div class="iblock arr" data-delay="160">→</div>
+      <div class="iblock" data-delay="220"><div class="icircle" style="border-color:var(--accent)">🧠</div><div class="ilabel">Hablas de salud mental</div></div>
+      <div class="iblock arr" data-delay="380">→</div>
+      <div class="iblock" data-delay="440"><div class="icircle" style="border-color:var(--danger)">⚠️</div><div class="ilabel">Art. 9 RGPD activado sin consentimiento explícito</div></div>
+      <div class="iblock arr" data-delay="600">→</div>
+      <div class="iblock" data-delay="660"><div class="icircle" style="border-color:var(--danger)">💸</div><div class="ilabel">Multa hasta 20M€ o 4% facturación</div></div>
+    </div>
+    <div class="hbox">La <strong>Guía AEPD sobre Cookies (2023)</strong> exige información clara en la primera capa. Ninguna plataforma advierte que hablar de tu ansiedad activa un consentimiento <strong>distinto e independiente</strong> al de las cookies técnicas.</div>
+  </div>
+
+  <!-- 11 DEBATE REGULACIÓN -->
+  <div class="slide" id="slide-11">
+    <div class="qmark">?</div>
+    <div class="qlabel">Reflexión final · Debate</div>
+    <div class="qtext" style="font-size:clamp(22px,3vw,40px);">¿Debería la UE regular ChatGPT como producto sanitario cuando se usa para salud mental?</div>
+    <div class="tcol" style="margin-top:24px;">
+      <div style="border:1px solid var(--ok);border-radius:4px;padding:20px 22px;">
+        <div class="ctitle" style="color:var(--ok)">✓ A favor</div>
+        <ul class="clist">
+          <li>AI Act ya clasifica salud como alto riesgo</li>
+          <li>La FDA (EE.UU.) ya evalúa estos sistemas</li>
+          <li>Mismo efecto que un psicólogo = misma regulación</li>
+          <li>Protección del usuario más vulnerable</li>
+        </ul>
+      </div>
+      <div style="border:1px solid var(--danger);border-radius:4px;padding:20px 22px;">
+        <div class="ctitle" style="color:var(--danger)">✗ En contra</div>
+        <ul class="clist">
+          <li>ChatGPT no se comercializa como herramienta médica</li>
+          <li>Regular uso espontáneo es técnicamente inviable</li>
+          <li>Puede frenar la innovación en salud digital</li>
+          <li>Principio de autodeterminación del usuario</li>
+        </ul>
+      </div>
+    </div>
+    <div class="src" style="margin-top:22px;color:#fff;">MDR 2017/745 · AI Act 2024 · Directiva 2011/24/UE</div>
+  </div>
+
+  <!-- 12 CONCLUSIONES TABLA -->
+  <div class="slide" id="slide-12">
+    <div class="sec-badge">§ 05 — Conclusiones</div>
+    <h2 class="sec-title" style="margin-bottom:6px;">Lo que nos <em>llevamos</em></h2>
+    <table class="ctable" id="ct-12">
+      <thead><tr class="shown"><th>Problema</th><th>Marco aplicable</th><th>Nivel</th></tr></thead>
+      <tbody>
+        <tr data-delay="0"><td>Datos de salud en conversaciones</td><td>RGPD Art. 9 · LOPDGDD</td><td><span class="pill red">CRÍTICO</span></td></tr>
+        <tr data-delay="120"><td>Sin base jurídica para entrenamiento</td><td>RGPD Art. 6 · GT29 WP259</td><td><span class="pill red">ALTO</span></td></tr>
+        <tr data-delay="240"><td>Cookies sin consentimiento granular</td><td>LSSI Art. 22.2 · Guía AEPD 2023</td><td><span class="pill amber">ALTO</span></td></tr>
+        <tr data-delay="360"><td>Responsabilidad por consejo dañino</td><td>LSSI Art. 13-17 · AI Act · Dir. IA 2022</td><td><span class="pill amber">EMERGENTE</span></td></tr>
+        <tr data-delay="480"><td>Transferencia internacional de datos</td><td>RGPD Art. 46 · Schrems II</td><td><span class="pill amber">MEDIO</span></td></tr>
+        <tr data-delay="600"><td>Vacío regulatorio terapéutico</td><td>MDR 2017/745 · AI Act 2024</td><td><span class="pill green">EN PROCESO</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- 14 CIERRE -->
+  <div class="slide" id="slide-14">
+    <div class="cover-bg"></div>
+    <div style="position:absolute;inset:0;background:radial-gradient(ellipse at 50% 40%,rgba(200,169,110,.09) 0%,transparent 65%);pointer-events:none;"></div>
+    <div class="cover-tag" style="letter-spacing:.25em;">Derecho Digital · UAX · Business Analytics</div>
+    <div class="bquote" style="font-size:clamp(22px,3.2vw,40px);margin-bottom:10px;text-shadow:0 0 40px rgba(200,169,110,.15);">
+      Le contamos a una IA lo que no le contamos<br>a nuestro médico. Y nadie nos preguntó si<br>queríamos que eso quedara guardado <em>para siempre.</em>
+    </div>
+    <div style="font-family:'DM Mono',monospace;font-size:10px;color:var(--muted);margin-bottom:36px;letter-spacing:.1em;">— Reflexión de cierre</div>
+    <div class="cta-row" style="background:var(--card);border:1px solid var(--border);border-radius:8px;padding:24px 0;margin-top:0;">
+      <div class="cta-stat-block">
+        <div class="cta-num" style="font-size:52px;text-shadow:0 0 30px rgba(200,169,110,.4);">64%</div>
+        <div class="cta-desc">usuarios que revelaron info<br>que nunca dieron a su médico</div>
+      </div>
+      <div class="cta-div"></div>
+      <div class="cta-stat-block">
+        <div class="cta-num" style="font-size:52px;color:var(--danger);text-shadow:0 0 30px rgba(224,82,82,.4);">0</div>
+        <div class="cta-desc">plataformas que te avisan<br>de que activas el Art. 9 RGPD</div>
+      </div>
+      <div class="cta-div"></div>
+      <div class="cta-stat-block">
+        <div class="cta-num" style="font-size:52px;text-shadow:0 0 30px rgba(200,169,110,.4);">20M€</div>
+        <div class="cta-desc">multa máxima RGPD<br>por incumplimiento</div>
+      </div>
+    </div>
+    <div class="tags" style="margin-top:24px;">
+      <div class="tag" style="border-color:rgba(200,169,110,.3);color:var(--accent);">RGPD · Art. 9</div>
+      <div class="tag">LOPDGDD</div>
+      <div class="tag">LSSI · Art. 22.2</div>
+      <div class="tag" style="border-color:rgba(124,106,247,.3);color:var(--accent2);">AI Act 2024</div>
+      <div class="tag">MDR 2017/745</div>
+      <div class="tag">Garante Italia</div>
+      <div class="tag">AEPD</div>
+    </div>
+    <div style="margin-top:18px;font-family:'DM Mono',monospace;font-size:8px;color:var(--muted);letter-spacing:.07em;opacity:.6;">
+      Fuentes verificadas: Garante Privacy Italia · Reuters · La Libre Belgique · Frontiers in Psychology · NAMI · AEPD · Wired · The Guardian · Forbes Health
+    </div>
+  </div>
+
+  <!-- 15 PREGUNTAS — último slide -->
+  <div class="slide" id="slide-14-q">
+    <div class="sec-badge">§ Preguntas</div>
+    <h2 class="sec-title" style="margin-bottom:24px;">¿Nos habéis <em>seguido?</em></h2>
+    <div class="two-col-q">
+      <div class="q-col">
+        <div class="q-col-title">Sobre la presentación</div>
+        <div class="q-items">
+          <div class="q-item">
+            <div class="q-num">01</div>
+            <div class="q-text">¿Por qué el caso de Bélgica es jurídicamente relevante más allá de la tragedia humana?</div>
+            <div class="q-answer">Chai no estaba regulada como producto sanitario bajo MDR 2017/745, y trató datos de salud sin base jurídica válida bajo Art. 9 RGPD. Evidencia el vacío regulatorio entre IA general y dispositivo médico.</div>
+          </div>
+          <div class="q-item">
+            <div class="q-num">02</div>
+            <div class="q-text">¿Qué diferencia hay entre aceptar cookies y dar consentimiento para datos de salud?</div>
+            <div class="q-answer">Son capas jurídicas independientes. Las cookies se rigen por LSSI Art. 22.2. Los datos de salud exigen consentimiento explícito bajo RGPD Art. 9. Uno no cubre al otro.</div>
+          </div>
+          <div class="q-item">
+            <div class="q-num">03</div>
+            <div class="q-text">¿Qué hizo el Garante italiano con ChatGPT y cuál fue el resultado?</div>
+            <div class="q-answer">Lo bloqueó en marzo 2023 por falta de base jurídica, ausencia de verificación de edad y opacidad en el uso de conversaciones. OpenAI implementó mejoras y el bloqueo se levantó en abril, pero el procedimiento sancionador continuó.</div>
+          </div>
+          <div class="q-item">
+            <div class="q-num">04</div>
+            <div class="q-text">¿Por qué Replika es más problemática que ChatGPT regulatoriamente?</div>
+            <div class="q-answer">Diseñada para generar dependencia emocional como modelo de negocio, trata datos de menores sin garantías y transfiere datos a EE.UU. sin cumplir Art. 46 RGPD ni Schrems II.</div>
+          </div>
+          <div class="q-item">
+            <div class="q-num">05</div>
+            <div class="q-text">¿Qué cambia el AI Act respecto a la responsabilidad de OpenAI?</div>
+            <div class="q-answer">Clasifica sistemas de IA en salud como alto riesgo. Junto a la Directiva de Responsabilidad por IA 2022, permite invertir la carga de la prueba: el proveedor debe demostrar que no causó el daño, no la víctima.</div>
+          </div>
+        </div>
+      </div>
+      <div class="q-col">
+        <div class="q-col-title">Sobre el temario</div>
+        <div class="q-items">
+          <div class="q-item">
+            <div class="q-num">01</div>
+            <div class="q-text">¿Qué es el RGPD y para qué sirve?</div>
+            <div class="q-answer">Es el Reglamento General de Protección de Datos de la UE. Regula cómo las empresas pueden recoger, usar y guardar datos personales de los ciudadanos europeos. Entró en vigor en 2018.</div>
+          </div>
+          <div class="q-item">
+            <div class="q-num">02</div>
+            <div class="q-text">¿Qué es una cookie y por qué hay que aceptarlas?</div>
+            <div class="q-answer">Un fichero pequeño que se guarda en tu dispositivo cuando visitas una web para recordar tus preferencias o rastrear tu comportamiento. La LSSI obliga a pedir consentimiento antes de instalarlas, salvo las estrictamente técnicas.</div>
+          </div>
+          <div class="q-item">
+            <div class="q-num">03</div>
+            <div class="q-text">¿Qué es la AEPD y qué puede hacer?</div>
+            <div class="q-answer">La Agencia Española de Protección de Datos. Es la autoridad que vigila el cumplimiento del RGPD en España. Puede investigar empresas, imponer multas y ordenar que se deje de tratar datos ilegalmente.</div>
+          </div>
+          <div class="q-item">
+            <div class="q-num">04</div>
+            <div class="q-text">¿Qué significa que un dato sea de "categoría especial"?</div>
+            <div class="q-answer">Que merece protección máxima porque su filtración puede causar daños graves. Ejemplos: datos de salud, religión, ideología política, origen étnico. El RGPD prohíbe tratarlos salvo con consentimiento explícito u otras excepciones muy concretas.</div>
+          </div>
+          <div class="q-item">
+            <div class="q-num">05</div>
+            <div class="q-text">¿Qué es el AI Act y qué pretende regular?</div>
+            <div class="q-answer">El Reglamento de Inteligencia Artificial de la UE, aprobado en 2024. Clasifica los sistemas de IA según su nivel de riesgo y establece obligaciones distintas para cada categoría. Los sistemas de IA en salud son considerados de alto riesgo.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div style="margin-top:16px;font-family:'DM Mono',monospace;font-size:9px;color:var(--muted);letter-spacing:.1em;">clic en cada pregunta para revelar la respuesta</div>
+  </div>
+
+</div>
+
+<!-- NAV auto-hide -->
+<nav class="nav" id="nav" style="cursor:none;">
+  <span class="nav-icon" id="ni" style="user-select:none">▶ NAVEGAR</span>
+  <div id="nb" style="align-items:center;gap:14px;">
+    <button class="nav-btn" id="prevBtn" onclick="navigate(-1)">← PREV</button>
+    <div class="slide-counter" id="sc">01 / 15</div>
+    <button class="nav-btn" id="nextBtn" onclick="navigate(1)">NEXT →</button>
+  </div>
+</nav>
+
+<script>
+const TOTAL=15, slides=document.querySelectorAll('.slide');
+let cur=0;
+
+// Q-item toggle
+document.querySelectorAll('.q-item').forEach(item=>{
+  item.addEventListener('click',()=>item.classList.toggle('open'));
+});
+
+// NAV smooth show/hide
+const nav=document.getElementById('nav'),ni=document.getElementById('ni'),nb=document.getElementById('nb');
+nav.addEventListener('mouseenter',()=>{nb.classList.add('open');ni.classList.add('hidden');});
+nav.addEventListener('mouseleave',()=>{nb.classList.remove('open');ni.classList.remove('hidden');});
+
+// Cursor
+const el=document.getElementById('cursor'),rl=document.getElementById('cursorRing');
+let mx=window.innerWidth/2,my=window.innerHeight/2,rx=mx,ry=my;
+document.addEventListener('mousemove',e=>{mx=e.clientX;my=e.clientY;el.style.left=mx+'px';el.style.top=my+'px';});
+(function ar(){rx+=(mx-rx)*.1;ry+=(my-ry)*.1;rl.style.left=rx+'px';rl.style.top=ry+'px';requestAnimationFrame(ar);})();
+
+// Canvas dots
+const cv=document.getElementById('dots'),cx=cv.getContext('2d');
+let W,H,dp=[];
+function rsz(){W=cv.width=innerWidth;H=cv.height=innerHeight;}rsz();addEventListener('resize',rsz);
+for(let i=0;i<50;i++)dp.push({x:Math.random()*2000,y:Math.random()*1200,r:Math.random()*1.4+.3,vx:(Math.random()-.5)*.13,vy:(Math.random()-.5)*.13,o:Math.random()*.35+.08});
+(function ad(){cx.clearRect(0,0,W,H);dp.forEach(d=>{d.x+=d.vx;d.y+=d.vy;if(d.x<0)d.x=W;if(d.x>W)d.x=0;if(d.y<0)d.y=H;if(d.y>H)d.y=0;cx.beginPath();cx.arc(d.x,d.y,d.r,0,Math.PI*2);cx.fillStyle=`rgba(200,169,110,${d.o})`;cx.fill();});requestAnimationFrame(ad);})();
+
+// Navigate
+function navigate(d){
+  const n=cur+d;if(n<0||n>=TOTAL)return;
+  slides[cur].classList.remove('active');slides[cur].classList.add('exit');
+  setTimeout(()=>slides[cur].classList.remove('exit'),600);
+  cur=n;slides[cur].classList.add('active');
+  triggerAnims(cur);updateUI();
+}
+
+function updateUI(){
+  document.getElementById('progress').style.width=((cur+1)/TOTAL*100)+'%';
+  document.getElementById('sc').textContent=p(cur+1)+' / '+p(TOTAL);
+  document.getElementById('slideNum').textContent=p(cur+1);
+  document.getElementById('prevBtn').disabled=cur===0;
+  document.getElementById('nextBtn').disabled=cur===TOTAL-1;
+}
+function p(n){return String(n).padStart(2,'0');}
+
+// Bullet reveal one by one
+const rs={};
+function revealNext(n){
+  const btn=document.getElementById('rbtn-'+n),ul=document.getElementById('bl-'+n);
+  if(!ul)return;
+  if(rs[n]===undefined)rs[n]=0;
+  const items=ul.querySelectorAll('li');
+  if(rs[n]<items.length){items[rs[n]].classList.add('shown');rs[n]++;}
+  if(rs[n]>=items.length&&btn)btn.style.display='none';
+}
+
+// Space
+document.addEventListener('keydown',e=>{
+  if(e.key==='ArrowRight'||e.key==='ArrowDown')navigate(1);
+  if(e.key==='ArrowLeft'||e.key==='ArrowUp')navigate(-1);
+  if(e.key===' '){
+    e.preventDefault();
+    const s=slides[cur],n=parseInt(s.id.replace('slide-',''));
+    const btn=document.getElementById('rbtn-'+n);
+    if(btn&&btn.style.display!=='none')revealNext(n);
+    else navigate(1);
+  }
+});
+
+// Animate on enter
+function triggerAnims(i){
+  const s=slides[i];
+  s.querySelectorAll('.stat-card').forEach(c=>{const d=+c.dataset.delay||0;setTimeout(()=>c.classList.add('shown'),d+80);});
+  s.querySelectorAll('.lcard').forEach(c=>{const d=+c.dataset.delay||0;setTimeout(()=>c.classList.add('shown'),d+80);});
+  s.querySelectorAll('.iblock').forEach(c=>{const d=+c.dataset.delay||0;setTimeout(()=>c.classList.add('shown'),d+80);});
+  s.querySelectorAll('#ct-12 tbody tr').forEach(r=>{const d=+r.dataset.delay||0;setTimeout(()=>r.classList.add('shown'),d+200);});
+}
+
+triggerAnims(0);updateUI();
+</script>
+</body>
+</html>
